@@ -1,92 +1,82 @@
 #!/usr/bin/env python3
 import os
-import json
+import pathlib
 
-DATABASE = "symlinks.json"
+# Lista de symlinks criados (para o menu listar)
+symlinks_criados = []
 
-def carregar_symlinks():
-    if os.path.exists(DATABASE):
-        with open(DATABASE, "r") as f:
-            return json.load(f)
-    return []
-
-def salvar_symlinks(symlinks):
-    with open(DATABASE, "w") as f:
-        json.dump(symlinks, f, indent=4)
+def limpar_tela():
+    os.system("clear")  # limpa o terminal Linux
 
 def criar_symlink():
-    orig = input("Digite o caminho do arquivo ou pasta original: ").strip()
-    if not os.path.exists(orig):
-        print("❌ Arquivo/pasta original não existe!")
+    limpar_tela()
+    print("=== Criar Symlink ===")
+    origem = input("Digite o caminho do arquivo ou pasta original: ").strip()
+    destino = input("Digite o caminho do destino do symlink: ").strip()
+
+    origem_path = pathlib.Path(origem).expanduser()
+    destino_path = pathlib.Path(destino).expanduser()
+
+    if not origem_path.exists():
+        print("❌ O arquivo ou pasta original não existe!")
+        input("Pressione Enter para continuar...")
         return
 
-    dest = input("Digite o caminho do destino (pasta ou arquivo): ").strip()
-    
-    if os.path.isdir(dest):
-        dest = os.path.join(dest, os.path.basename(orig))
-    
-    if os.path.exists(dest):
+    if destino_path.exists():
         print("❌ Já existe algo nesse destino!")
+        input("Pressione Enter para continuar...")
         return
-    
+
     try:
-        os.symlink(orig, dest)
-        print(f"✅ Symlink criado: {dest} -> {orig}")
-        symlinks = carregar_symlinks()
-        symlinks.append({"origem": orig, "destino": dest})
-        salvar_symlinks(symlinks)
+        os.symlink(origem_path, destino_path)
+        print(f"✅ Symlink criado: {destino_path} → {origem_path}")
+        symlinks_criados.append((destino_path, origem_path))
     except Exception as e:
-        print(f"❌ Falha ao criar symlink: {e}")
+        print(f"❌ Erro ao criar symlink: {e}")
+
+    input("Pressione Enter para continuar...")
 
 def listar_symlinks():
-    symlinks = carregar_symlinks()
-    if not symlinks:
+    limpar_tela()
+    print("=== Symlinks Criados ===")
+    if not symlinks_criados:
         print("Nenhum symlink criado ainda.")
-        return
-    print("\n=== Symlinks Criados ===")
-    for idx, s in enumerate(symlinks, 1):
-        print(f"{idx}) {s['destino']} -> {s['origem']}")
-    print("========================\n")
+    else:
+        for i, (dest, orig) in enumerate(symlinks_criados, start=1):
+            print(f"{i}) {dest} → {orig}")
+    input("Pressione Enter para continuar...")
 
 def deletar_symlink():
-    symlinks = carregar_symlinks()
-    if not symlinks:
-        print("Nenhum symlink criado ainda.")
+    limpar_tela()
+    print("=== Deletar Symlink ===")
+    if not symlinks_criados:
+        print("Nenhum symlink para deletar.")
+        input("Pressione Enter para continuar...")
         return
 
-    print("\n=== Symlinks Criados ===")
-    for idx, s in enumerate(symlinks, 1):
-        print(f"{idx}) {s['destino']} -> {s['origem']}")
-    print("========================")
+    for i, (dest, orig) in enumerate(symlinks_criados, start=1):
+        print(f"{i}) {dest} → {orig}")
 
-    escolha = input("Escolha o número do symlink para deletar (ou 'c' para cancelar): ").strip()
-    if escolha.lower() == "c":
-        print("Operação cancelada.")
+    escolha = input("Digite o número do symlink que deseja deletar: ").strip()
+    if not escolha.isdigit() or int(escolha) < 1 or int(escolha) > len(symlinks_criados):
+        print("❌ Opção inválida!")
+        input("Pressione Enter para continuar...")
         return
 
+    index = int(escolha) - 1
+    destino_path, _ = symlinks_criados[index]
     try:
-        idx = int(escolha) - 1
-        if idx < 0 or idx >= len(symlinks):
-            print("❌ Número inválido!")
-            return
+        destino_path.unlink()
+        print(f"✅ Symlink deletado: {destino_path}")
+        symlinks_criados.pop(index)
+    except Exception as e:
+        print(f"❌ Erro ao deletar symlink: {e}")
 
-        # Deleta o symlink do sistema
-        destino = symlinks[idx]["destino"]
-        if os.path.islink(destino):
-            os.unlink(destino)
-            print(f"✅ Symlink deletado: {destino}")
-        else:
-            print(f"⚠️ Destino não é um symlink: {destino}")
+    input("Pressione Enter para continuar...")
 
-        # Remove da lista e salva
-        del symlinks[idx]
-        salvar_symlinks(symlinks)
-
-    except ValueError:
-        print("❌ Entrada inválida!")
-
-def main():
+def menu():
     while True:
+        limpar_tela()
         print("=== Gerenciador de Symlinks ===")
         print("1) Criar symlink")
         print("2) Listar symlinks criados")
@@ -101,10 +91,12 @@ def main():
         elif escolha == "3":
             deletar_symlink()
         elif escolha == "4":
+            limpar_tela()
             print("Saindo...")
             break
         else:
-            print("Opção inválida, tente novamente.\n")
+            print("❌ Opção inválida!")
+            input("Pressione Enter para continuar...")
 
 if __name__ == "__main__":
-    main()
+    menu()
